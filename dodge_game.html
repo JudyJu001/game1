@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>장애물 피하기 게임</title>
+<style>
+  body {
+    margin: 0;
+    background: #1a1a2e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    font-family: 'Malgun Gothic', sans-serif;
+    color: #eee;
+    overflow: hidden;
+  }
+  #gameCanvas {
+    background: #0f0f1e;
+    border: 3px solid #4e9af1;
+    border-radius: 8px;
+    box-shadow: 0 0 30px rgba(78, 154, 241, 0.3);
+  }
+  #info {
+    margin-bottom: 10px;
+    font-size: 20px;
+    display: flex;
+    gap: 30px;
+  }
+  #overlay {
+    position: absolute;
+    text-align: center;
+    color: white;
+    font-size: 28px;
+    background: rgba(0,0,0,0.6);
+    padding: 30px 50px;
+    border-radius: 12px;
+    display: none;
+  }
+  #overlay button {
+    margin-top: 15px;
+    padding: 10px 25px;
+    font-size: 18px;
+    border-radius: 6px;
+    border: none;
+    background: #4e9af1;
+    color: white;
+    cursor: pointer;
+  }
+  #overlay button:hover {
+    background: #3b7fd6;
+  }
+  .hint {
+    font-size: 14px;
+    color: #999;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+  <div id="info">
+    <div>점수: <span id="score">0</span></div>
+    <div>최고 점수: <span id="highscore">0</span></div>
+  </div>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+  <div class="hint">← → 방향키 또는 A/D 로 이동</div>
+  <div id="overlay">
+    <div id="overlayText">게임 오버</div>
+    <button id="restartBtn">다시 시작</button>
+  </div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const highscoreEl = document.getElementById('highscore');
+const overlay = document.getElementById('overlay');
+const overlayText = document.getElementById('overlayText');
+const restartBtn = document.getElementById('restartBtn');
+
+const W = canvas.width;
+const H = canvas.height;
+
+let player, obstacles, score, highScore, gameOver, keys, speed, spawnTimer;
+
+highScore = 0;
+
+function init() {
+  player = { x: W/2 - 20, y: H - 50, w: 40, h: 40, speed: 6 };
+  obstacles = [];
+  score = 0;
+  gameOver = false;
+  speed = 3;
+  spawnTimer = 0;
+  keys = {};
+  overlay.style.display = 'none';
+  scoreEl.textContent = score;
+}
+
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+});
+document.addEventListener('keyup', e => {
+  keys[e.key] = false;
+});
+
+restartBtn.addEventListener('click', () => {
+  init();
+  requestAnimationFrame(loop);
+});
+
+function spawnObstacle() {
+  const w = 30 + Math.random() * 40;
+  const x = Math.random() * (W - w);
+  obstacles.push({ x, y: -30, w, h: 25, speed: speed + Math.random() * 2 });
+}
+
+function rectsCollide(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x &&
+         a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function update() {
+  if (gameOver) return;
+
+  if (keys['ArrowLeft'] || keys['a'] || keys['A']) player.x -= player.speed;
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) player.x += player.speed;
+  player.x = Math.max(0, Math.min(W - player.w, player.x));
+
+  spawnTimer++;
+  const spawnRate = Math.max(15, 40 - Math.floor(score / 10));
+  if (spawnTimer > spawnRate) {
+    spawnObstacle();
+    spawnTimer = 0;
+  }
+
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const o = obstacles[i];
+    o.y += o.speed;
+    if (o.y > H) {
+      obstacles.splice(i, 1);
+      score++;
+      scoreEl.textContent = score;
+      speed = 3 + score * 0.05;
+    } else if (rectsCollide(player, o)) {
+      endGame();
+    }
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // 배경 그리드 느낌
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  for (let i = 0; i < W; i += 40) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, H);
+    ctx.stroke();
+  }
+
+  // 플레이어
+  ctx.fillStyle = '#4e9af1';
+  ctx.shadowColor = '#4e9af1';
+  ctx.shadowBlur = 15;
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+  ctx.shadowBlur = 0;
+
+  // 장애물
+  ctx.fillStyle = '#f14e6e';
+  ctx.shadowColor = '#f14e6e';
+  ctx.shadowBlur = 10;
+  obstacles.forEach(o => {
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+  });
+  ctx.shadowBlur = 0;
+}
+
+function endGame() {
+  gameOver = true;
+  if (score > highScore) {
+    highScore = score;
+  }
+  highscoreEl.textContent = highScore;
+  overlayText.textContent = `게임 오버! 점수: ${score}`;
+  overlay.style.display = 'block';
+}
+
+function loop() {
+  update();
+  draw();
+  if (!gameOver) {
+    requestAnimationFrame(loop);
+  }
+}
+
+init();
+loop();
+</script>
+</body>
+</html>
